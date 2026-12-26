@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><title>课堂入口 · Accès</title>
+<style>*{box-sizing:border-box}body{background:#f3f8ff;color:#0a305a;margin:0;min-height:90vh;display:grid;place-items:center;font:20px/1.55 Calibri,system-ui,sans-serif}main{padding:30px 22px;text-align:center;max-width:430px;width:90%;border:1px solid #d1e1f0;border-radius:20px;background:white;box-shadow:0 5px #deebf8}strong{font:700 28px/1.35 KaiTi,"Kaiti SC",serif}p{margin:10px 0 0}button{font:700 20px Calibri,sans-serif;border-radius:30px;padding:11px 25px;border:none;background:#0b315c;color:white;margin-top:14px}</style></head>
+<body><main><strong id="msg">请扫描老师提供的二维码</strong><p id="note">Scanne le code de ton professeur.</p><button id="retry" hidden>重新打开 · Réessayer</button></main>
+<script>
+(async()=>{
+ const hit=location.hash.match(/^#([ABC])\.([a-zA-Z0-9_-]{43})$/);
+ if(!hit)return;
+ const msg=document.getElementById('msg'),note=document.getElementById('note'),retry=document.getElementById('retry');
+ const station=hit[1],raw=Uint8Array.from(atob(hit[2].replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+ history.replaceState(null,'',location.pathname);
+ const run=async()=>{
+   retry.hidden=true;msg.textContent='正在打开课堂…';note.textContent='Ouverture en cours…';
+   try{
+     const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+     const load=async name=>{
+       if(!/^[a-f0-9]{20}\.bin$/.test(name))throw Error();
+       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
+       try{
+         const res=await fetch(name,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,redirect:'error'});
+         if(!res.ok)throw Error();
+         const data=new Uint8Array(await res.arrayBuffer());
+         return await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,data.subarray(12))
+       }finally{clearTimeout(timer)}
+     };
+     const html=new TextDecoder().decode(await load(({"A":"bcdd7d5c0d552dcf7ed8.bin","B":"1b8a72dee5d4db6c2de1.bin","C":"60f518c37dd7ff052b22.bin"})[station]));
+     document.open();window.entryData={station,load};document.write(html);document.close();raw.fill(0);
+   }catch(_){msg.textContent='请检查网络，并重新扫描本站二维码';note.textContent='Vérifie ta connexion ou scanne à nouveau.';retry.hidden=false}
+ };
+ retry.onclick=run;await run();
+})();
+</script></body></html>
